@@ -82,6 +82,13 @@ Press enter to continue.
     - Or you can add a file called `version.sbt` to the same directory that has the `build.sbt` containing something like
         - `ThisBuild / version := "1.0.0"` 
 
+## Pull request titles
+
+A type prefix is optional. Both `Clarify plugin setup` and
+`doc: clarify plugin setup` are descriptive pull request titles.
+Individual commits do not need a type prefix. When squash-merging, maintainers can edit
+the final commit subject to describe the change.
+
 ## Community
 
 There are several ways to interact with the Pekko community:
