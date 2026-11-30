@@ -82,6 +82,26 @@ Press enter to continue.
     - Or you can add a file called `version.sbt` to the same directory that has the `build.sbt` containing something like
         - `ThisBuild / version := "1.0.0"` 
 
+### Scala 2 optimizer
+
+The build uses Scala 2.12 for the sbt 1.x plugin and theme. The Scala 2 optimizer is off by default for
+development and validation builds because it can leave stale inlined code after incremental compilation.
+
+The main-branch snapshot and signed release-candidate builds use the existing Scala 2 optimizer flags.
+For a manual release, a binary reproducibility check, or an optimized local build, start clean and pass
+`-Dpekko.scala2.optimizer=true`. The existing `-Dpekko.no.inline` property takes precedence regardless of its value.
+
+```sh
+# Build optimized artifacts without publishing them:
+sbt -Dpekko.scala2.optimizer=true clean package
+# From the RC tag, set the same binary version as the staging job (without the RC suffix):
+sbt -Dpekko.scala2.optimizer=true 'set ThisBuild / version := "1.0.2"' '++2.12' clean reproducibleBuildsCheck
+```
+
+Replace `1.0.2` with the version used by the staging job. For manual staging, pass the same property to the
+clean `+publishSigned` build in the
+[Pekko release process](https://github.com/apache/pekko-site/wiki/Pekko-Release-Process#deploy-the-jars-to-apache-maven-repository-staging).
+
 ## Community
 
 There are several ways to interact with the Pekko community:

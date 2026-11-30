@@ -59,7 +59,7 @@ lazy val pekkoTheme = project
     libraryDependencies ++= Seq(
       "com.github.sbt" % "paradox-material-theme" % "0.8.0",
       "org.webjars" % "foundation" % "6.4.3-1" % "provided"))
-  .settings(publishSettings)
+  .settings(publishSettings ++ scala2OptimizerSettings)
 
 lazy val pekkoPlugin = project
   .in(file("plugin"))
@@ -85,7 +85,7 @@ lazy val pekkoPlugin = project
       val file = (Compile / resourceManaged).value / "pekko-paradox.properties"
       IO.write(file, s"pekko.paradox.version=${version.value}")
       Seq(file)
-    }).settings(publishSettings)
+    }).settings(publishSettings ++ scala2OptimizerSettings)
 
 ThisBuild / githubWorkflowBuild := Seq(WorkflowStep.Sbt(List("test", "scripted")))
 
@@ -95,7 +95,7 @@ ThisBuild / githubWorkflowPublishTargetBranches := Seq(
 
 ThisBuild / githubWorkflowPublish := Seq(
   WorkflowStep.Sbt(
-    commands = List("publish"),
+    commands = List("-Dpekko.scala2.optimizer=true", "clean", "publish"),
     name = Some("Publish project"),
     env = Map(
       "NEXUS_USER" -> "${{ secrets.NEXUS_USER }}",
@@ -119,26 +119,18 @@ ThisBuild / scalacOptions ++= List(
 // https://github.com/pjfanning/sbt-pekko-build/blob/main/src/main/scala/com/github/pjfanning/pekkobuild/PekkoInlinePlugin.scala#L27-L30
 
 lazy val pekkoInlineEnabled: SettingKey[Boolean] = settingKey(
-  "Whether to enable the Scala 2 inliner Defaults to pekko.no.inline property")
+  "Whether the Scala 2 optimizer was explicitly enabled")
 
-pekkoInlineEnabled := {
-  val prop = "pekko.no.inline"
-  val enabled = !sys.props.contains(prop)
-  val log = sLog.value
-  if (enabled)
-    log.info(s"Scala 2 optimizer/inliner enabled, to disable set the $prop system property")
-  else
-    log.info(s"Scala 2 optimizer/inliner disabled, to enable remove the $prop system property")
-  enabled
-}
+// The Scala 2 optimizer can leave stale inlined code after incremental compilation.
+ThisBuild / pekkoInlineEnabled :=
+  sys.props.get("pekko.scala2.optimizer").contains("true") && !sys.props.contains("pekko.no.inline")
 
-ThisBuild / scalacOptions ++= {
-  if (pekkoInlineEnabled.value) {
-    List(
-      "-opt-inline-from:<sources>",
-      "-opt:l:inline")
-  } else List.empty
-}
+lazy val scala2OptimizerSettings = Seq(
+  scalacOptions ++= {
+    val enabled = (ThisBuild / pekkoInlineEnabled).value
+    val isScala2 = scalaBinaryVersion.value.startsWith("2.")
+    if (enabled && isScala2) List("-opt-inline-from:<sources>", "-opt:l:inline") else Nil
+  })
 
 addCommandAlias(
   "sortImports",
